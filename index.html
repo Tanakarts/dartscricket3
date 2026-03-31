@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<style>
+       * { touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+       html, body { background:#000; color:#fff; font-family:sans-serif; text-align:center; margin:0; padding:0; height:100%; overflow:hidden; user-select:none; }
+       .main-container { display: flex; flex-direction: column; height: 100vh; }
+       /* ヘッダー：コンパクトにまとめてメイン領域を確保 */
+       .header { display: flex; background: #111; padding: 4px 0; border-bottom: 2px solid #333; align-items: center; flex-shrink: 0; }
+       .p-box { flex: 2; }
+       .p-score { font-size: 2.2rem; font-weight: bold; margin: 0; line-height: 1; }
+       .round-box { flex: 1; border-left: 1px solid #333; border-right: 1px solid #333; background: #222; padding: 2px; }
+       .rd-label { font-size: 0.5rem; color: #aaa; display: block; }
+       .rd-num { font-size: 1.5rem; font-weight: bold; color: #ff0; }
+       /* グリッド：マークボタンを最大化 */
+       .grid { flex: 1; display: grid; grid-template-rows: repeat(7, 1fr); gap: 4px; padding: 4px; }
+       .row { display: grid; grid-template-columns: 0.8fr 2fr 2fr; gap: 4px; }
+       .num-label { background: #222; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: bold; border: 1px solid #333; color: #eee; }
+       /* マークボタン本体：ここを大きくしました */
+       .m-btn { font-size: 2.2rem; background: #333; color: #fff; border: 2px solid #444; border-radius: 10px; font-weight: bold; height: 100%; width: 100%; }
+       .s1 { background: #444 !important; }
+       .s2 { background: #555 !important; }
+       .s3 { background: #0f0 !important; color: #000 !important; border-color: #fff !important; }
+       /* フッター：比率を 1:2 に調整 */
+       .footer { display: flex; gap: 8px; padding: 8px; height: 110px; background: #000; flex-shrink: 0; }
+       .btn-ctl { border-radius: 15px; font-weight: bold; border: none; color: #fff; }
+       .undo-btn { flex: 1; background: #444; font-size: 1.1rem; } /* 比率1 */
+       .rd-btn { flex: 2; background: #007AFF; font-size: 1.5rem; box-shadow: 0 5px 0 #0056b3; } /* 比率2 */
+       .rd-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #0056b3; }
+       .rd-max { background: #333 !important; color: #666 !important; box-shadow: none !important; transform: none !important; }
+</style>
+</head>
+<body>
+<div class="main-container">
+<div class="header">
+<div class="p-box">
+<div style="font-size:0.5rem; color:#2196F3">PLAYER 1</div>
+<div id="s1" class="p-score">0</div>
+</div>
+<div class="round-box">
+<span class="rd-label">ROUND</span>
+<span id="rd-display" class="rd-num">1</span>
+</div>
+<div class="p-box">
+<div style="font-size:0.5rem; color:#4CAF50">PLAYER 2</div>
+<div id="s2" class="p-score">0</div>
+</div>
+</div>
+<div class="grid">
+<div class="row"><div class="num-label">20</div><button id="p1-20" class="m-btn" onclick="tap(1, 20)">-</button><button id="p2-20" class="m-btn" onclick="tap(2, 20)">-</button></div>
+<div class="row"><div class="num-label">19</div><button id="p1-19" class="m-btn" onclick="tap(1, 19)">-</button><button id="p2-19" class="m-btn" onclick="tap(2, 19)">-</button></div>
+<div class="row"><div class="num-label">18</div><button id="p1-18" class="m-btn" onclick="tap(1, 18)">-</button><button id="p2-18" class="m-btn" onclick="tap(2, 18)">-</button></div>
+<div class="row"><div class="num-label">17</div><button id="p1-17" class="m-btn" onclick="tap(1, 17)">-</button><button id="p2-17" class="m-btn" onclick="tap(2, 17)">-</button></div>
+<div class="row"><div class="num-label">16</div><button id="p1-16" class="m-btn" onclick="tap(1, 16)">-</button><button id="p2-16" class="m-btn" onclick="tap(2, 16)">-</button></div>
+<div class="row"><div class="num-label">15</div><button id="p1-15" class="m-btn" onclick="tap(1, 15)">-</button><button id="p2-15" class="m-btn" onclick="tap(2, 15)">-</button></div>
+<div class="row"><div class="num-label">BULL</div><button id="p1-25" class="m-btn" onclick="tap(1, 25)">-</button><button id="p2-25" class="m-btn" onclick="tap(2, 25)">-</button></div>
+</div>
+<div class="footer">
+<button class="btn-ctl undo-btn" onclick="undo()">UNDO</button>
+<button id="next-rd-btn" class="btn-ctl rd-btn" onclick="addRound()">NEXT ROUND</button>
+</div>
+</div>
+<script>
+   var mData = {
+       p1: { 20:0, 19:0, 18:0, 17:0, 16:0, 15:0, 25:0, score:0 },
+       p2: { 20:0, 19:0, 18:0, 17:0, 16:0, 15:0, 25:0, score:0 }
+   };
+   var currentRound = 1;
+   var historyStack = [];
+   var syms = ['-', '/', 'X', '◎'];
+   function addRound() {
+       if (currentRound >= 20) {
+           currentRound = 21;
+           document.getElementById('rd-display').innerText = "END";
+           document.getElementById('next-rd-btn').classList.add('rd-max');
+           document.getElementById('next-rd-btn').innerText = "FINISHED";
+           return;
+       }
+       currentRound++;
+       historyStack.push({ type: 'round' });
+       document.getElementById('rd-display').innerText = currentRound;
+   }
+   window.tap = function(pNum, val) {
+       if (currentRound > 20) return;
+       var me = (pNum === 1) ? mData.p1 : mData.p2;
+       var op = (pNum === 1) ? mData.p2 : mData.p1;
+       var scoreAdd = 0;
+       var markAdd = false;
+       if (me[val] >= 3) {
+           if (op[val] < 3) {
+               scoreAdd = (val === 25 ? 25 : val);
+               me.score += scoreAdd;
+           }
+       } else {
+           me[val]++;
+           markAdd = true;
+       }
+       historyStack.push({ type: 'tap', p: pNum, v: val, score: scoreAdd, mark: markAdd });
+       refreshUI(pNum, val);
+   };
+   window.undo = function() {
+       if (historyStack.length === 0) return;
+       var last = historyStack.pop();
+       if (last.type === 'round') {
+           currentRound--;
+           document.getElementById('rd-display').innerText = currentRound;
+           document.getElementById('next-rd-btn').classList.remove('rd-max');
+           document.getElementById('next-rd-btn').innerText = "NEXT ROUND";
+           return;
+       }
+       if (currentRound > 20) {
+           currentRound = 20;
+           document.getElementById('rd-display').innerText = currentRound;
+           document.getElementById('next-rd-btn').classList.remove('rd-max');
+           document.getElementById('next-rd-btn').innerText = "NEXT ROUND";
+       }
+       var me = (last.p === 1) ? mData.p1 : mData.p2;
+       if (last.mark) me[last.v]--;
+       if (last.score > 0) me.score -= last.score;
+       refreshUI(last.p, last.v);
+   };
+   function refreshUI(pNum, val) {
+       var me = (pNum === 1) ? mData.p1 : mData.p2;
+       var btn = document.getElementById('p' + pNum + '-' + val);
+       var s = me[val];
+       btn.innerText = (s >= 3) ? '◎' : syms[s];
+       btn.className = 'm-btn';
+       if(s === 1) btn.classList.add('s1');
+       if(s === 2) btn.classList.add('s2');
+       if(s >= 3) btn.classList.add('s3');
+       document.getElementById('s' + pNum).innerText = me.score;
+   }
+</script>
+</body>
+</html>
